@@ -6,12 +6,20 @@
 #define N_PROCESS 9
 #define N_SEMAPHORES 6
 
-#define A 0
-#define BCD 1
-#define EF 2
-#define G 3
-#define H 4
-#define I 5
+typedef enum
+{
+    A,
+    BCD,
+    EF,
+    G,
+    H,
+    I
+} pipe_name;
+
+void semaphore_init(int *s);
+void semaphore_signal(int *s);
+void semaphore_wait(int *s);
+void semaphore_destroy(int *s);
 
 int main(void)
 {
@@ -19,20 +27,15 @@ int main(void)
 
     char *process = "ABCDEFGHI";
 
-    int fp[N_SEMAPHORES][2];
+    int **fp = (int **)malloc(sizeof(int *) * N_SEMAPHORES);
     for (int i = 0; i < N_SEMAPHORES; i++)
     {
-        if (pipe(fp[i]))
-        {
-            fprintf(stderr, "Pipe error.\n");
-            return -1;
-        }
+        fp[i] = (int *)malloc(sizeof(int) * 2);
+        semaphore_init(fp[i]);
     }
 
-    void *buf = (void *)malloc(1);
-
-    int j = 0;
-    while (j++ < 10)
+    // int j = 0;
+    while (1 /* j++ < 100 */)
     {
         for (int i = 0; i < N_PROCESS; i++)
         {
@@ -41,8 +44,7 @@ int main(void)
                 // father
                 if (i == 0 && !fork())
                 {
-                    close(fp[A][0]);
-                    write(fp[A][1], &(char){'x'}, sizeof(char));
+                    semaphore_signal(fp[A]);
                     exit(0);
                 }
             }
@@ -52,86 +54,143 @@ int main(void)
                 switch (process[i])
                 {
                 case 'A':
-                    printf("\n\n");
-                    close(fp[A][1]);
-                    read(fp[A][0], buf, sizeof(char));
+                    printf("\n");
 
-                    close(fp[BCD][0]);
-                    write(fp[BCD][1], "xxx", sizeof(char) * 3);
+                    semaphore_wait(fp[A]);
+
+                    printf("%c --> ", process[i]);
+
+                    semaphore_signal(fp[BCD]);
+                    semaphore_signal(fp[BCD]);
+                    semaphore_signal(fp[BCD]);
+
+                    exit(0);
                     break;
 
                 case 'B':
-                    close(fp[BCD][1]);
-                    read(fp[BCD][0], buf, sizeof(char));
+                    semaphore_wait(fp[BCD]);
 
-                    close(fp[I][0]);
-                    write(fp[I][1], &(char){'x'}, sizeof(char));
+                    printf("%c --> ", process[i]);
+
+                    semaphore_signal(fp[I]);
+
+                    exit(0);
                     break;
 
                 case 'C':
-                    close(fp[BCD][1]);
-                    read(fp[BCD][0], buf, sizeof(char));
+                    semaphore_wait(fp[BCD]);
 
-                    sleep(2);
+                    // sleep(1);
+                    printf("%c --> ", process[i]);
 
-                    close(fp[EF][0]);
-                    write(fp[EF][1], "xx", sizeof(char) * 2);
+                    semaphore_signal(fp[EF]);
+                    semaphore_signal(fp[EF]);
+
+                    exit(0);
                     break;
 
                 case 'D':
-                    close(fp[BCD][1]);
-                    read(fp[BCD][0], buf, sizeof(char));
+                    semaphore_wait(fp[BCD]);
 
-                    close(fp[H][0]);
-                    write(fp[H][1], &(char){'x'}, sizeof(char));
+                    printf("%c --> ", process[i]);
+
+                    semaphore_signal(fp[H]);
+
+                    exit(0);
                     break;
 
                 case 'E':
                 case 'F':
-                    close(fp[EF][1]);
-                    read(fp[EF][0], buf, sizeof(char));
+                    semaphore_wait(fp[EF]);
 
-                    close(fp[G][0]);
-                    write(fp[G][1], &(char){'x'}, sizeof(char));
+                    printf("%c --> ", process[i]);
+
+                    semaphore_signal(fp[G]);
+
+                    exit(0);
                     break;
 
                 case 'G':
-                    close(fp[G][1]);
-                    read(fp[G][0], buf, sizeof(char));
-                    read(fp[G][0], buf, sizeof(char));
+                    semaphore_wait(fp[G]);
+                    semaphore_wait(fp[G]);
 
-                    close(fp[I][0]);
-                    write(fp[I][1], &(char){'x'}, sizeof(char));
+                    printf("%c --> ", process[i]);
+
+                    semaphore_signal(fp[I]);
+
+                    exit(0);
                     break;
 
                 case 'H':
-                    close(fp[H][1]);
-                    read(fp[H][0], buf, sizeof(char));
+                    semaphore_wait(fp[H]);
 
-                    close(fp[I][0]);
-                    write(fp[I][1], &(char){'x'}, sizeof(char));
+                    printf("%c --> ", process[i]);
+
+                    semaphore_signal(fp[I]);
+
+                    exit(0);
                     break;
 
                 case 'I':
-                    close(fp[I][1]);
-                    read(fp[I][0], buf, sizeof(char));
-                    read(fp[I][0], buf, sizeof(char));
-                    read(fp[I][0], buf, sizeof(char));
+                    semaphore_wait(fp[I]);
+                    semaphore_wait(fp[I]);
+                    semaphore_wait(fp[I]);
 
-                    close(fp[A][0]);
-                    write(fp[A][1], &(char){'x'}, sizeof(char));
+                    printf("%c --> ", process[i]);
+
+                    semaphore_signal(fp[A]);
+
+                    exit(0);
                     break;
                 }
-
-                printf("%c\n", process[i]);
-                exit(0);
             }
         }
 
-        waitpid(pids[N_PROCESS - 1], NULL, 0);
+        for (int i = 0; i < N_PROCESS; i++)
+            waitpid(pids[i], NULL, 0);
     }
 
-    free(buf);
+    for (int i = 0; i < N_SEMAPHORES; semaphore_destroy(fp[i]), free(fp[i]), i++)
+        ;
+    free(fp);
 
     return 0;
+}
+
+void semaphore_wait(int *s)
+{
+    char c;
+    if (read(s[0], &c, sizeof(char)) != 1)
+    {
+        fprintf(stderr, "Read Pipe error.\n");
+        exit(-1);
+    }
+    return;
+}
+
+void semaphore_signal(int *s)
+{
+    if (write(s[1], &(char){'x'}, sizeof(char)) != 1)
+    {
+        fprintf(stderr, "Write Pipe error.\n");
+        exit(-1);
+    }
+    return;
+}
+
+void semaphore_destroy(int *s)
+{
+    close(s[0]);
+    close(s[1]);
+    return;
+}
+
+void semaphore_init(int *s)
+{
+    if (pipe(s) == -1)
+    {
+        fprintf(stderr, "Pipe Error.\n");
+        exit(-1);
+    }
+    return;
 }
