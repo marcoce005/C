@@ -34,8 +34,10 @@ int main(void)
         semaphore_init(fp[i]);
     }
 
-    // int j = 0;
-    while (1 /* j++ < 100 */)
+    setbuf(stdout, 0);
+
+    int j = 0;
+    while ( j++ < 10000 )
     {
         for (int i = 0; i < N_PROCESS; i++)
         {
@@ -138,7 +140,7 @@ int main(void)
 
                     printf("%c --> ", process[i]);
 
-                    semaphore_signal(fp[A]);
+                    // semaphore_signal(fp[A]);
 
                     exit(0);
                     break;
